@@ -1,0 +1,42 @@
+# Archipel — © 2026 IDEAL Consulting
+# Lancement : cp .env.example .env && docker compose up --build
+services:
+  app:
+    build: .
+    ports:
+      - "3000:3000"
+    env_file: .env
+    depends_on:
+      postgres:
+        condition: service_healthy
+      neo4j:
+        condition: service_started
+    restart: unless-stopped
+
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: archipel
+      POSTGRES_USER: archipel
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?définir POSTGRES_PASSWORD dans .env}
+    volumes:
+      - pg-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U archipel -d archipel"]
+      interval: 5s
+      retries: 10
+    restart: unless-stopped
+
+  neo4j:
+    image: neo4j:5-community
+    environment:
+      NEO4J_AUTH: neo4j/${NEO4J_PASSWORD:?définir NEO4J_PASSWORD dans .env}
+    ports:
+      - "7474:7474" # console d'administration (à fermer en production)
+    volumes:
+      - neo4j-data:/data
+    restart: unless-stopped
+
+volumes:
+  pg-data:
+  neo4j-data:

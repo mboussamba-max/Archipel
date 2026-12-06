@@ -39,3 +39,11 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# Archipel — jamais de données clients réelles dans le dépôt
+/donnees-clients/
+/exports/
+*.dump
+*.sql.gz
+.env
+!.env.example

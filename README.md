@@ -1,36 +1,66 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Archipel
 
-## Getting Started
+**Le copilote qui cartographie, sécurise, optimise et pilote les PME, et leur montre les projets qu'elles n'avaient pas imaginés.**
 
-First, run the development server:
+Produit d'IDEAL Consulting (Libreville, Gabon) · © 2026 IDEAL Consulting. Tous droits réservés.
+
+Archipel pose un diagnostic triple : **Boussole** (business), **Récif** (sécurité) et **Cartographe** (systèmes d'information). Il en tire l'**Indice Archipel** sur 100, met en place les premiers mécanismes de consolidation (les **4 Phares** : cartographié, sécurisé, optimisé, piloté) et détecte des opportunités avec **Horizon**.
+
+## État du projet (méthode GPP)
+
+| Phase | Semaines | État |
+| --- | --- | --- |
+| Cadrage | S1–S2 | Cahier des charges du MVP rédigé |
+| Conception | S3–S6 | **En cours** : moteur de l'Indice, écrans, modèle de données |
+| Réalisation | S7–S10 | À venir : connecteurs M365 / Google, agents IA, Neo4j |
+| Recette et lancement | S11–S13 | À venir : 3 entreprises pilotes |
+
+## Ce qui fonctionne déjà
+
+- **Moteur de l'Indice** (`src/lib/indice.ts`) : grille v1 pondérée, explicable, couverte par des tests.
+- **Référentiel du diagnostic** (`src/lib/referentiel.ts`) : 12 questions réparties sur les 3 îles, constats et actions rattachées aux Phares.
+- **Écrans** : cockpit dirigeant (`/`), carte interactive (`/carte`), diagnostic express conversationnel (`/diagnostic`), opportunité Horizon (`/horizon`).
+- **API** : `POST /api/diagnostic` valide les réponses (Zod) et renvoie l'Indice.
+- **Modèle de données** PostgreSQL (Drizzle ORM) avec journal d'audit, migration initiale dans `drizzle/`.
+
+## Démarrer
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+npm install
+npm run dev        # http://localhost:3000
+npm test           # tests du moteur de l'Indice
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Avec Docker (application, PostgreSQL 17, Neo4j 5) :
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+```bash
+cp .env.example .env   # puis changer les mots de passe
+docker compose up --build
+npm run db:migrate     # applique le schéma
+```
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## Pile technique
 
-## Learn More
+Next.js 16 · React 19 · TypeScript · Tailwind CSS 4 · Drizzle ORM + PostgreSQL 17 · Neo4j 5 (carte en graphe) · Zod · Vitest · Docker. Les appels IA passeront par OmniRoute vers l'API Claude.
 
-To learn more about Next.js, take a look at the following resources:
+## Règles du dépôt
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+- **Aucune donnée client réelle** dans ce dépôt : uniquement des données fictives (`src/data/demo.ts`). Les dossiers `donnees-clients/` et `exports/` sont ignorés par Git.
+- Connecteurs en **lecture seule** : Archipel observe et recommande, il ne modifie rien chez le client.
+- Statut jamais porté par la couleur seule ; contraste WCAG AA.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## Structure
 
-## Deploy on Vercel
+```
+src/
+  app/            pages (cockpit, carte, diagnostic, horizon) et API
+  components/     composants d'interface
+  lib/            référentiel et moteur de l'Indice (+ tests)
+  db/             schéma PostgreSQL (Drizzle)
+  data/demo.ts    données de démonstration fictives
+drizzle/          migrations SQL
+```
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+---
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+© 2026 IDEAL Consulting · Libreville, Gabon · +241 74 66 45 65
