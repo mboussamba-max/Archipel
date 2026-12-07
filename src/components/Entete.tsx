@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { NomEntreprise } from "./espace/NomEntreprise";
 import { SymboleArchipel } from "./Logo";
 
 const LIENS = [
@@ -9,7 +10,7 @@ const LIENS = [
   { href: "/projet", label: "Projet" },
 ] as const;
 
-export function Entete({ actif, entreprise }: { actif: string; entreprise?: string }) {
+export function Entete({ actif }: { actif: string }) {
   return (
     <header className="bg-marine text-papier">
       <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-x-6 gap-y-2 px-5 py-3 sm:px-8 sm:py-4">
@@ -33,7 +34,7 @@ export function Entete({ actif, entreprise }: { actif: string; entreprise?: stri
             </Link>
           ))}
         </nav>
-        {entreprise && <span className="text-sm text-clair-doux">{entreprise}</span>}
+        <NomEntreprise />
       </div>
     </header>
   );

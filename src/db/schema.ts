@@ -113,3 +113,16 @@ export const tachesProjet = pgTable("taches_projet", {
   responsableId: uuid("responsable_id").references(() => membresProjet.id),
   statut: statutTacheEnum("statut").notNull().default("a_faire"),
 });
+
+// ——— Espace de travail (mode poste unique) ———
+
+/**
+ * Document de l'espace de travail : entreprise, équipe, diagnostic, projets.
+ * Sur un poste unique, un seul espace (id « local ») ; en multi-utilisateur,
+ * il sera éclaté dans les tables ci-dessus.
+ */
+export const espaces = pgTable("espaces", {
+  id: varchar("id", { length: 60 }).primaryKey(),
+  donnees: jsonb("donnees").$type<Record<string, unknown>>().notNull(),
+  majLe: timestamp("maj_le", { withTimezone: true }).defaultNow().notNull(),
+});

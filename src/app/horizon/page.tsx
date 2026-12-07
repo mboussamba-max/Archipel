@@ -11,7 +11,10 @@ export default function PageHorizon() {
       <main className="mx-auto flex w-full max-w-7xl flex-col gap-6 p-8">
         <div className="flex flex-wrap items-stretch gap-6">
           <div className="flex min-w-0 flex-[999_1_560px] flex-col gap-3">
-            <p className="surtitre">Horizon · opportunité détectée le {O.detecteeLe}</p>
+            <p className="rounded-lg bg-brume px-3 py-2 text-sm text-marine">
+              Exemple d&apos;opportunité. Horizon analysera vos propres données dans une prochaine version.
+            </p>
+            <p className="surtitre">Horizon · opportunité type</p>
             <h1 className="text-4xl leading-tight font-extrabold">{O.titre}.</h1>
             <p className="text-base leading-relaxed text-encre-douce">{O.resume}</p>
             <div className="flex flex-wrap gap-2">
@@ -86,7 +89,7 @@ export default function PageHorizon() {
         </div>
 
         <div className="flex flex-wrap items-center justify-between gap-4">
-          <PiedDePage note="Données de démonstration" />
+          <PiedDePage note="Exemple d'opportunité" />
           <Image src="/ideal-consulting-logo.png" alt="IDEAL Consulting" width={48} height={44} />
         </div>
       </main>

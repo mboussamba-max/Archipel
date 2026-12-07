@@ -4,7 +4,7 @@ services:
   app:
     build: .
     ports:
-      - "3000:3000"
+      - "127.0.0.1:3000:3000" # accessible depuis ce poste uniquement
     env_file: .env
     depends_on:
       postgres:
@@ -32,7 +32,7 @@ services:
     environment:
       NEO4J_AUTH: neo4j/${NEO4J_PASSWORD:?définir NEO4J_PASSWORD dans .env}
     ports:
-      - "7474:7474" # console d'administration (à fermer en production)
+      - "127.0.0.1:7474:7474" # console d'administration, locale uniquement
     volumes:
       - neo4j-data:/data
     restart: unless-stopped

@@ -20,6 +20,7 @@ import type { Reponses } from "@/lib/indice";
 import { STATUTS, aujourdhui, dateCourte, enRetard, type Statut } from "@/lib/planification";
 import {
   PLAN,
+  aUnDiagnostic,
   actionDuPoint,
   changerAction,
   ecouter,
@@ -85,6 +86,7 @@ export function CarteVivante() {
   const [calme, setCalme] = useState(false);
   const [tic, setTic] = useState(0);
   const [message, setMessage] = useState("");
+  const [diagnostique, setDiagnostique] = useState(true);
   const [sonActif, setSonActif] = useState(true);
   const [ambiance, setAmbiance] = useState(false);
   const boite = useRef<HTMLDivElement>(null);
@@ -93,12 +95,13 @@ export function CarteVivante() {
     const j = aujourdhui();
     setJour(j);
     setEtat(lireProjet(PLAN, j));
+    setDiagnostique(aUnDiagnostic());
     setCalme(matchMedia("(prefers-reduced-motion: reduce)").matches);
     try {
       const pref = localStorage.getItem("archipel.son");
       if (pref === "off") { setSonActif(false); son.couper(false); }
     } catch { /* préférence indisponible */ }
-    const arret = ecouter(() => setEtat(lireProjet(PLAN, j)));
+    const arret = ecouter(() => { setEtat(lireProjet(PLAN, j)); setDiagnostique(aUnDiagnostic()); });
     const minuterie = setInterval(() => setTic((t) => t + 1), 3800);
     const el = boite.current;
     const ro = el ? new ResizeObserver(() => setHaut(el.clientWidth < 640)) : null;
@@ -316,6 +319,17 @@ export function CarteVivante() {
               );
             })}
           </svg>
+
+          {!diagnostique && (
+            <div className="absolute inset-0 flex items-center justify-center bg-abysse/70 p-6 backdrop-blur-[2px]">
+              <div className="max-w-sm rounded-2xl border border-white/15 bg-abysse/90 p-6 text-center">
+                <p className="text-xs font-bold tracking-wide text-ciel uppercase">Carte éteinte</p>
+                <p className="mt-2 text-lg font-bold">Le diagnostic va allumer votre carte.</p>
+                <p className="mt-1 text-sm text-clair-doux">Douze questions, quelques minutes : chaque point de votre entreprise prendra sa couleur.</p>
+                <a href="/diagnostic" className="mt-4 inline-flex min-h-11 items-center rounded-lg bg-[#3ddc97] px-5 text-sm font-bold text-abysse">Faire le diagnostic</a>
+              </div>
+            </div>
+          )}
 
           {/* Pouls de l'entreprise */}
           {signal && (

@@ -166,7 +166,7 @@ export function GestionProjet({ modeleInitial = "plan-consolidation" }: { modele
       <section className="flex flex-col gap-3 rounded-2xl border border-trait bg-white p-6">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-xl font-bold">Équipe projet</h2>
-          <p className="text-xs text-encre-douce">Noms d&apos;exemple : remplacez-les par ceux de votre équipe.</p>
+          <a href="/bienvenue" className="text-xs font-semibold text-marque underline">Gérer l&apos;équipe de l&apos;entreprise</a>
         </div>
         <ul className="grid gap-3 md:grid-cols-2">
           {etat.equipe.map((m) => (

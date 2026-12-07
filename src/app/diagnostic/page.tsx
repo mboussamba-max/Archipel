@@ -1,3 +1,4 @@
+import { GardeAccueil } from "@/components/espace/GardeAccueil";
 import { Entete, PiedDePage } from "@/components/Entete";
 import { DiagnosticExpress } from "@/components/DiagnosticExpress";
 
@@ -6,6 +7,7 @@ export const metadata = { title: "Diagnostic express · Archipel" };
 export default function PageDiagnostic() {
   return (
     <>
+      <GardeAccueil />
       <Entete actif="/diagnostic" />
       <main className="mx-auto flex w-full max-w-2xl flex-col gap-6 p-6 sm:p-8">
         <div>

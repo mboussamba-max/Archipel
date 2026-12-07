@@ -1,3 +1,4 @@
+import { GardeAccueil } from "@/components/espace/GardeAccueil";
 import { Entete, PiedDePage } from "@/components/Entete";
 import { GestionProjet } from "@/components/projet/GestionProjet";
 
@@ -6,6 +7,7 @@ export const metadata = { title: "Projet · Archipel" };
 export default function PageProjet() {
   return (
     <>
+      <GardeAccueil />
       <Entete actif="/projet" />
       <main className="mx-auto flex w-full max-w-7xl flex-col gap-6 p-6 sm:p-8">
         <div>
@@ -17,7 +19,7 @@ export default function PageProjet() {
           </p>
         </div>
         <GestionProjet />
-        <PiedDePage note="Projet enregistré dans ce navigateur (démonstration)" />
+        <PiedDePage note="Projet enregistré sur ce poste" />
       </main>
     </>
   );

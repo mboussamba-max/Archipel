@@ -7,7 +7,7 @@
  */
 import { useEffect, useState } from "react";
 import { STATUTS, aujourdhui, avancement, dateCourte, enRetard } from "@/lib/planification";
-import { PLAN, ecouter, lireProjet, planDe, type EtatProjet } from "@/lib/projetStore";
+import { PLAN, aUnDiagnostic, ecouter, lireProjet, planDe, type EtatProjet } from "@/lib/projetStore";
 
 export function ActionsVivantes() {
   const [etat, setEtat] = useState<EtatProjet | null>(null);
@@ -21,6 +21,15 @@ export function ActionsVivantes() {
   }, []);
 
   if (!etat) return <p className="text-sm text-encre-douce">Chargement des actions…</p>;
+  if (!aUnDiagnostic()) {
+    return (
+      <div className="flex flex-col items-start gap-3 rounded-xl bg-papier p-5">
+        <p className="font-semibold">Aucun plan pour l&apos;instant.</p>
+        <p className="text-sm text-encre-douce">Le diagnostic propose les actions ; vous les lancez ensuite depuis la carte vivante.</p>
+        <a href="/diagnostic" className="rounded-lg bg-marque px-4 py-2.5 text-sm font-semibold text-papier">Faire le diagnostic</a>
+      </div>
+    );
+  }
 
   const taches = planDe(etat).taches.filter((t) => !t.jalon);
   const statut = (id: string) => etat.statuts[id] ?? "a_faire";

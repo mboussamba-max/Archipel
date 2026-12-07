@@ -2,9 +2,11 @@
  * Archipel — état partagé entre la carte vivante, le cockpit et le volet Projet.
  * © 2026 IDEAL Consulting.
  *
- * Dans ce MVP, l'état est gardé dans le navigateur (localStorage) ; il passera
- * en base (tables projets, membres_projet, taches_projet) avec l'authentification.
+ * L'état vit dans le navigateur (localStorage) pour une interface instantanée, et il est
+ * enregistré dans la base PostgreSQL du poste (API /api/espace) : il survit au navigateur.
  * Chaque écriture prévient les autres composants de la page (événement « archipel:maj »).
+ * En mode démonstration (NEXT_PUBLIC_ARCHIPEL_DEMO=1), des données fictives remplissent les vides
+ * et rien n'est envoyé au serveur.
  */
 import { REPONSES_DEMO } from "@/data/demo";
 import { simuler } from "./cerveau";
@@ -27,9 +29,15 @@ export interface EtatProjet {
   reponsesInitiales?: Reponses;
 }
 
+export const MODE_DEMO = process.env.NEXT_PUBLIC_ARCHIPEL_DEMO === "1";
+
+export interface Entreprise { nom: string; secteur: string; dirigeant: string }
+
 export const PLAN = "plan-consolidation";
 const CLE = "archipel.projets.v1";
 const CLE_DIAGNOSTIC = "archipel.diagnostic";
+const CLE_ENTREPRISE = "archipel.entreprise.v1";
+const CLE_EQUIPE = "archipel.equipe.v1";
 const EVENEMENT = "archipel:maj";
 
 export const EQUIPE_EXEMPLE: Membre[] = [
@@ -45,9 +53,76 @@ function lire<T>(cle: string): T | null {
 }
 function ecrire(cle: string, v: unknown) {
   try { localStorage.setItem(cle, JSON.stringify(v)); } catch { /* stockage indisponible : l'état reste en mémoire */ }
+  pousser();
 }
 
-export const lireDiagnostic = (): Reponses => lire<Reponses>(CLE_DIAGNOSTIC) ?? REPONSES_DEMO;
+// ——— Enregistrement dans la base du poste ———
+
+let minuteur: ReturnType<typeof setTimeout> | null = null;
+let hydratation: Promise<void> | null = null;
+
+function cles(): Record<string, string> {
+  const r: Record<string, string> = {};
+  for (let i = 0; i < localStorage.length; i++) {
+    const k = localStorage.key(i);
+    if (k?.startsWith("archipel.")) r[k] = localStorage.getItem(k) ?? "";
+  }
+  return r;
+}
+
+/** Envoie l'espace au serveur, regroupé sur 600 ms ; en cas d'échec, le navigateur garde tout. */
+function pousser() {
+  if (MODE_DEMO || typeof window === "undefined") return;
+  if (minuteur) clearTimeout(minuteur);
+  minuteur = setTimeout(() => {
+    void fetch("/api/espace", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(cles()) })
+      .catch(() => { /* hors ligne : nouvel essai à la prochaine écriture */ });
+  }, 600);
+}
+
+/**
+ * Charge l'espace enregistré sur le poste dans ce navigateur (une fois par page),
+ * puis prévient les composants. Si la base est vide mais le navigateur a des données,
+ * celles-ci sont envoyées : rien n'est perdu.
+ */
+export function hydrater(): Promise<void> {
+  if (MODE_DEMO || typeof window === "undefined") return Promise.resolve();
+  hydratation ??= fetch("/api/espace")
+    .then((r) => (r.ok ? r.json() : null))
+    .then((rep: { donnees: Record<string, string> | null } | null) => {
+      if (rep?.donnees) {
+        for (const [k, v] of Object.entries(rep.donnees)) if (k.startsWith("archipel.")) localStorage.setItem(k, v);
+      } else if (rep && Object.keys(cles()).length) {
+        pousser();
+      }
+    })
+    .catch(() => { /* serveur injoignable : on travaille avec le navigateur */ })
+    .finally(prevenir);
+  return hydratation;
+}
+
+// ——— Entreprise et équipe ———
+
+export const lireEntreprise = (): Entreprise | null =>
+  lire<Entreprise>(CLE_ENTREPRISE) ?? (MODE_DEMO ? { nom: "Entreprise démo (fictive)", secteur: "Logistique", dirigeant: "Clarisse Mba" } : null);
+
+export const lireEquipe = (): Membre[] => lire<Membre[]>(CLE_EQUIPE) ?? (MODE_DEMO ? EQUIPE_EXEMPLE : []);
+
+export function enregistrerEntreprise(e: Entreprise, equipe: Membre[]) {
+  ecrire(CLE_ENTREPRISE, e);
+  ecrire(CLE_EQUIPE, equipe);
+  // les projets déjà commencés reprennent la nouvelle équipe ; les autres seront recréés avec elle
+  const tous = lire<Record<string, EtatProjet>>(CLE) ?? {};
+  for (const id of Object.keys(tous)) {
+    if (Object.keys(tous[id].statuts).length === 0) delete tous[id];
+    else tous[id] = { ...tous[id], equipe };
+  }
+  ecrire(CLE, tous);
+  prevenir();
+}
+
+export const aUnDiagnostic = () => MODE_DEMO || lire<Reponses>(CLE_DIAGNOSTIC) !== null;
+export const lireDiagnostic = (): Reponses => lire<Reponses>(CLE_DIAGNOSTIC) ?? (MODE_DEMO ? REPONSES_DEMO : {});
 export function enregistrerDiagnostic(r: Reponses) {
   ecrire(CLE_DIAGNOSTIC, r);
   // un nouveau diagnostic repart d'un plan neuf
@@ -75,12 +150,14 @@ export function nouvelEtat(modeleId: string, jour: string): EtatProjet {
   const reponsesInitiales = modeleId === PLAN ? lireDiagnostic() : undefined;
   const m = chargerModele({ modeleId, reponsesInitiales });
   const { debut, fin } = datesProposees(jour, m.semainesConseillees);
+  const equipe = lireEquipe();
   const responsables: Record<string, string> = {};
   for (const t of m.taches) {
-    const membre = EQUIPE_EXEMPLE.find((p) => p.role === t.role);
+    const membre = equipe.find((p) => p.role === t.role);
     if (membre) responsables[t.id] = membre.id;
   }
-  return { modeleId, nom: m.nom, debut, fin, chefId: "m1", equipe: EQUIPE_EXEMPLE, statuts: {}, responsables, reponsesInitiales };
+  const chef = equipe.find((p) => p.role === "Chef de projet") ?? equipe[0];
+  return { modeleId, nom: m.nom, debut, fin, chefId: chef?.id ?? "", equipe, statuts: {}, responsables, reponsesInitiales };
 }
 
 export function lireProjet(modeleId: string, jour: string): EtatProjet {

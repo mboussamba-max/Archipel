@@ -5,6 +5,7 @@
 import { z } from "zod";
 import { calculerIndice } from "@/lib/indice";
 import { QUESTIONS } from "@/lib/referentiel";
+import { controler, reponseRefus } from "@/lib/securite";
 
 const idsValides = new Set(QUESTIONS.map((q) => q.id));
 
@@ -15,9 +16,13 @@ const Corps = z.object({
 });
 
 export async function POST(request: Request) {
+  const refus = controler(request, true);
+  if (refus) return reponseRefus(refus);
+  const texte = await request.text();
+  if (texte.length > 20_000) return Response.json({ erreur: "Corps trop volumineux" }, { status: 413 });
   let json: unknown;
   try {
-    json = await request.json();
+    json = JSON.parse(texte);
   } catch {
     return Response.json({ erreur: "Corps JSON invalide" }, { status: 400 });
   }
