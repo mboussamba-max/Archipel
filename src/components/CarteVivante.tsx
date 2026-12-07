@@ -30,6 +30,7 @@ import {
   type EtatProjet,
 } from "@/lib/projetStore";
 import { ILES, PHARES, type Ile } from "@/lib/referentiel";
+import { humeurDe, son } from "@/lib/sons";
 
 // ——— Couleurs : vert pour les forces, lumière chaude pour les risques ———
 const COULEUR: Record<Etat, string> = { force: "#3ddc97", vigilance: "#6baed5", risque: "#ff7a59", inconnu: "#7d8aa8" };
@@ -84,6 +85,8 @@ export function CarteVivante() {
   const [calme, setCalme] = useState(false);
   const [tic, setTic] = useState(0);
   const [message, setMessage] = useState("");
+  const [sonActif, setSonActif] = useState(true);
+  const [ambiance, setAmbiance] = useState(false);
   const boite = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -91,6 +94,10 @@ export function CarteVivante() {
     setJour(j);
     setEtat(lireProjet(PLAN, j));
     setCalme(matchMedia("(prefers-reduced-motion: reduce)").matches);
+    try {
+      const pref = localStorage.getItem("archipel.son");
+      if (pref === "off") { setSonActif(false); son.couper(false); }
+    } catch { /* préférence indisponible */ }
     const arret = ecouter(() => setEtat(lireProjet(PLAN, j)));
     const minuterie = setInterval(() => setTic((t) => t + 1), 3800);
     const el = boite.current;
@@ -111,6 +118,8 @@ export function CarteVivante() {
     setEtat(suivant);
     enregistrerProjet(suivant);
     if (texte) setMessage(texte);
+    if (p.statut === "fait") son.reussite();
+    else if (p.statut === "en_cours") son.lancement();
   };
   const lancerSimulees = () => {
     if (!etat) return;
@@ -118,6 +127,7 @@ export function CarteVivante() {
     for (const id of simulees) if (actionDe(id)?.statut === "a_faire") suivant = changerAction(suivant, id, { statut: "en_cours" });
     setEtat(suivant);
     enregistrerProjet(suivant);
+    son.lancement();
     setMessage(`${simulees.size} action${simulees.size > 1 ? "s lancées" : " lancée"} : elles sont dans le plan, avec leurs responsables et échéances.`);
     setSimulees(new Set());
   };
@@ -135,14 +145,35 @@ export function CarteVivante() {
   const compte = (e: Etat) => projete.neurones.filter((n) => n.etat === e).length;
   const visible = (n: Neurone) => filtre === "tout" || n.etat === filtre;
 
-  /** Sur téléphone, le panneau est sous la carte : on y descend pour agir tout de suite. */
+  // l'ambiance suit l'état de l'entreprise, simulation comprise
+  const humeur = humeurDe(projete.indice.global, compte("risque"), projete.neurones.length);
+  useEffect(() => son.appliquerHumeur(humeur), [humeur]);
+
+  const changerSon = () => {
+    const on = !sonActif;
+    setSonActif(on);
+    son.couper(on);
+    try { localStorage.setItem("archipel.son", on ? "on" : "off"); } catch { /* préférence non gardée */ }
+    if (on) son.vigilance();
+  };
+  const changerAmbiance = () => {
+    const on = !ambiance;
+    setAmbiance(on);
+    son.basculerAmbiance(on);
+  };
+
+  /** Entrer dans une sphère : son de son état ; sur téléphone, on descend au panneau pour agir. */
   const choisir = (id: string) => {
+    const n = projete.neurones.find((x) => x.id === id);
+    if (n) son.sphere(n.etat);
     setChoix(id);
     if (haut) requestAnimationFrame(() => document.getElementById("cv-panneau")?.scrollIntoView({ behavior: calme ? "auto" : "smooth", block: "start" }));
   };
 
-  const basculer = (id: string) =>
+  const basculer = (id: string) => {
+    if (!simulees.has(id)) son.force(); // le point simulé passe au vert : on l'entend
     setSimulees((s) => { const x = new Set(s); if (x.has(id)) x.delete(id); else x.add(id); return x; });
+  };
 
   // ——— liens : noyau → lobes, lobes → neurones, synapses ———
   const liens: { cle: string; d: string; couleur: string; fort: boolean; vitesse: number }[] = [];
@@ -181,6 +212,21 @@ export function CarteVivante() {
           <p className="text-xs font-bold tracking-[0.08em] text-ciel uppercase">Carte vivante</p>
           <p className="text-lg font-bold">Le système nerveux de votre entreprise</p>
         </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <button type="button" onClick={changerSon} aria-pressed={sonActif} aria-label={sonActif ? "Couper le son" : "Activer le son"} title={sonActif ? "Couper le son" : "Activer le son"}
+            className={`flex size-11 items-center justify-center rounded-full transition ${sonActif ? "bg-white/15 text-papier" : "bg-white/5 text-clair-doux"}`}>
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M11 5 6 9H3v6h3l5 4V5z" />
+              {sonActif ? <path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13" /> : <path d="m16 9 6 6m0-6-6 6" />}
+            </svg>
+          </button>
+          <button type="button" onClick={changerAmbiance} aria-pressed={ambiance} disabled={!sonActif}
+            className={`flex min-h-11 items-center gap-2 rounded-full px-4 text-sm font-semibold transition disabled:opacity-40 ${ambiance ? "bg-[#3ddc97] text-abysse" : "bg-white/10 text-clair-doux hover:bg-white/20"}`}>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M9 18V5l12-2v13" /><circle cx="6" cy="18" r="3" /><circle cx="18" cy="16" r="3" />
+            </svg>
+            Ambiance{ambiance ? ` · ${humeur === "serein" ? "sereine" : humeur === "tendu" ? "tendue" : "calme"}` : ""}
+          </button>
         <div className="flex flex-wrap gap-2" role="group" aria-label="Filtrer les points">
           {([["tout", "Tout"], ["force", `Forces · ${compte("force")}`], ["risque", `Risques · ${compte("risque")}`]] as const).map(([v, l]) => (
             <button key={v} type="button" onClick={() => setFiltre(v)} aria-pressed={filtre === v}
@@ -188,6 +234,7 @@ export function CarteVivante() {
               {l}
             </button>
           ))}
+        </div>
         </div>
       </div>
 
@@ -252,6 +299,7 @@ export function CarteVivante() {
               const dessous = haut ? true : p.y >= (d.lobes[n.ile].y - 10);
               return (
                 <g key={n.id} opacity={opacite} style={{ cursor: "pointer", transition: "opacity .3s" }} onClick={() => choisir(n.id)}
+                  onMouseEnter={() => son.sphere(n.etat, true)}
                   role="button" tabIndex={0} aria-label={`${n.libelle} : ${LIBELLE_ETAT[n.etat]}${n.score !== null ? `, ${n.score} sur 100` : ""}${enCours.has(n.id) ? ", action en cours" : ""}`}
                   onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && (e.preventDefault(), choisir(n.id))}>
                   {(n.etat === "risque" || n.etat === "force") && (
