@@ -6,9 +6,8 @@
     </linearGradient>
   </defs>
   <rect width="64" height="64" rx="15" fill="url(#arch-fond)"/>
-  <path d="M17 49 L32 18 L47 49" fill="none" stroke="#f6f8fc" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round"/>
-  <path d="M22.5 38.5 q4.75 -3.6 9.5 0 t9.5 0" fill="none" stroke="#6baed5" stroke-width="3.4" stroke-linecap="round"/>
-  <ellipse cx="17" cy="52.5" rx="7" ry="2.2" fill="#6baed5"/>
-  <ellipse cx="47" cy="52.5" rx="7" ry="2.2" fill="#6baed5"/>
-  <path d="M32 6 L33.6 10.4 L38 12 L33.6 13.6 L32 18 L30.4 13.6 L26 12 L30.4 10.4 Z" fill="#6baed5" transform="translate(0 -1) scale(1)"/>
+  <path d="M17 45 L32 14 L47 45" fill="none" stroke="#f6f8fc" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M22.5 34.5 q4.75 -3.6 9.5 0 t9.5 0" fill="none" stroke="#6baed5" stroke-width="3.4" stroke-linecap="round"/>
+  <ellipse cx="17" cy="48.5" rx="7" ry="2.2" fill="#6baed5"/>
+  <ellipse cx="47" cy="48.5" rx="7" ry="2.2" fill="#6baed5"/>
 </svg>
