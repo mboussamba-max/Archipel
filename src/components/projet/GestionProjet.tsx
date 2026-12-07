@@ -1,81 +1,19 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { REPONSES_DEMO } from "@/data/demo";
-import { calculerIndice, type Reponses } from "@/lib/indice";
-import { MODELES, ROLES, modeleDepuisDiagnostic, type ModeleProjet } from "@/lib/modeles";
+import { MODELES, ROLES } from "@/lib/modeles";
 import {
-  ErreurPlanification,
   STATUTS,
   aujourdhui,
   avancement,
   dateCourte,
   enRetard,
   joursRestants,
-  planifier,
   prochaineEcheance,
-  versDate,
-  versIso,
   type Statut,
-  type TachePlanifiee,
 } from "@/lib/planification";
+import { chargerModele, ecouter, enregistrerProjet, lireProjet, nouvelEtat, planDe, type EtatProjet } from "@/lib/projetStore";
 import { Gantt } from "./Gantt";
-
-interface Membre { id: string; nom: string; role: string }
-
-interface EtatProjet {
-  modeleId: string;
-  nom: string;
-  debut: string;
-  fin: string;
-  chefId: string;
-  equipe: Membre[];
-  statuts: Record<string, Statut>;
-  responsables: Record<string, string>; // tâche → id du membre
-}
-
-const CLE = "archipel.projets.v1";
-const EQUIPE_EXEMPLE: Membre[] = [
-  { id: "m1", nom: "Clarisse Mba", role: "Chef de projet" },
-  { id: "m2", nom: "Patrick Ndong", role: "Référent IT" },
-  { id: "m3", nom: "Sandrine Obame", role: "Commercial" },
-  { id: "m4", nom: "Hervé Mintsa", role: "Direction financière" },
-  { id: "m5", nom: "Consultant IDEAL", role: "Consultant IDEAL" },
-];
-
-function lire<T>(cle: string): T | null {
-  try { const v = localStorage.getItem(cle); return v ? (JSON.parse(v) as T) : null; } catch { return null; }
-}
-function ecrire(cle: string, v: unknown) {
-  try { localStorage.setItem(cle, JSON.stringify(v)); } catch { /* stockage indisponible : le projet reste en mémoire */ }
-}
-
-/** Le plan de consolidation part du dernier diagnostic réalisé, sinon des réponses de démonstration. */
-function chargerModele(id: string): ModeleProjet {
-  if (MODELES[id]) return MODELES[id];
-  const reponses = lire<Reponses>("archipel.diagnostic") ?? REPONSES_DEMO;
-  return modeleDepuisDiagnostic(calculerIndice(reponses));
-}
-
-/** Dates proposées : lundi prochain → vendredi de la dernière semaine conseillée. */
-function datesProposees(jour: string, semaines: number) {
-  const d = versDate(jour);
-  const decalage = (8 - d.getUTCDay()) % 7 || 7;
-  const debut = new Date(d.getTime() + decalage * 86_400_000);
-  const fin = new Date(debut.getTime() + ((semaines - 1) * 7 + 4) * 86_400_000);
-  return { debut: versIso(debut), fin: versIso(fin) };
-}
-
-function nouvelEtat(modeleId: string, jour: string): EtatProjet {
-  const m = chargerModele(modeleId);
-  const { debut, fin } = datesProposees(jour, m.semainesConseillees);
-  const responsables: Record<string, string> = {};
-  for (const t of m.taches) {
-    const membre = EQUIPE_EXEMPLE.find((p) => p.role === t.role);
-    if (membre) responsables[t.id] = membre.id;
-  }
-  return { modeleId, nom: m.nom, debut, fin, chefId: "m1", equipe: EQUIPE_EXEMPLE, statuts: {}, responsables };
-}
 
 export function GestionProjet({ modeleInitial = "plan-consolidation" }: { modeleInitial?: string }) {
   const [jour, setJour] = useState<string | null>(null);
@@ -85,29 +23,24 @@ export function GestionProjet({ modeleInitial = "plan-consolidation" }: { modele
   useEffect(() => {
     const j = aujourdhui();
     const demande = new URLSearchParams(location.search).get("modele") ?? modeleInitial;
-    const sauves = lire<Record<string, EtatProjet>>(CLE) ?? {};
     setJour(j);
-    setEtat(sauves[demande] ?? nouvelEtat(demande, j));
+    setEtat(lireProjet(demande, j));
+    // une action lancée depuis la carte vivante met le projet à jour ici aussi
+    return ecouter(() => setEtat((e) => (e ? lireProjet(e.modeleId, j) : e)));
   }, [modeleInitial]);
 
-  useEffect(() => {
-    if (!etat) return;
-    const sauves = lire<Record<string, EtatProjet>>(CLE) ?? {};
-    ecrire(CLE, { ...sauves, [etat.modeleId]: etat });
-  }, [etat]);
-
-  const modele = useMemo(() => (etat ? chargerModele(etat.modeleId) : null), [etat?.modeleId]); // eslint-disable-line react-hooks/exhaustive-deps
-  const plan = useMemo<{ taches: TachePlanifiee[]; erreur?: string }>(() => {
-    if (!etat || !modele) return { taches: [] };
-    try { return { taches: planifier(modele.taches, etat.debut, etat.fin) }; }
-    catch (e) { return { taches: [], erreur: e instanceof ErreurPlanification ? e.message : "Planification impossible" }; }
-  }, [modele, etat?.debut, etat?.fin]); // eslint-disable-line react-hooks/exhaustive-deps
+  const modele = useMemo(() => (etat ? chargerModele(etat) : null), [etat?.modeleId, etat?.reponsesInitiales]); // eslint-disable-line react-hooks/exhaustive-deps
+  const plan = useMemo(() => (etat ? planDe(etat) : { taches: [] }), [etat?.modeleId, etat?.debut, etat?.fin, etat?.reponsesInitiales]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!etat || !jour || !modele) {
     return <p className="rounded-2xl border border-trait bg-white p-6 text-sm text-encre-douce">Chargement du projet…</p>;
   }
 
-  const maj = (p: Partial<EtatProjet>) => setEtat({ ...etat, ...p });
+  const maj = (p: Partial<EtatProjet>) => {
+    const suivant = { ...etat, ...p };
+    setEtat(suivant);
+    enregistrerProjet(suivant, false);
+  };
   const nomDe = (id?: string) => etat.equipe.find((m) => m.id === id)?.nom ?? "";
   const suivi = Object.fromEntries(plan.taches.map((t) => [t.id, { statut: etat.statuts[t.id] ?? "a_faire" }]));
   const retards = plan.taches.filter((t) => enRetard(t, etat.statuts[t.id] ?? "a_faire", jour));
@@ -116,8 +49,7 @@ export function GestionProjet({ modeleInitial = "plan-consolidation" }: { modele
   const chef = etat.equipe.find((m) => m.id === etat.chefId);
 
   const changerModele = (id: string) => {
-    const sauves = lire<Record<string, EtatProjet>>(CLE) ?? {};
-    setEtat(sauves[id] ?? nouvelEtat(id, jour));
+    setEtat(lireProjet(id, jour));
     history.replaceState(null, "", `?modele=${id}${location.hash}`);
   };
 
@@ -250,7 +182,7 @@ export function GestionProjet({ modeleInitial = "plan-consolidation" }: { modele
           <button type="button" onClick={() => maj({ equipe: [...etat.equipe, { id: `m${Date.now()}`, nom: "Nouveau membre", role: "Commercial" }] })} className="min-h-11 rounded-lg border-[1.5px] border-marque px-4 text-sm font-semibold text-marine">
             Ajouter un membre
           </button>
-          <button type="button" onClick={() => setEtat(nouvelEtat(etat.modeleId, jour))} className="min-h-11 rounded-lg px-4 text-sm font-semibold text-encre-douce underline">
+          <button type="button" onClick={() => { const n = nouvelEtat(etat.modeleId, jour); setEtat(n); enregistrerProjet(n); }} className="min-h-11 rounded-lg px-4 text-sm font-semibold text-encre-douce underline">
             Réinitialiser ce projet
           </button>
         </div>

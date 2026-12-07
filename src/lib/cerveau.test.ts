@@ -51,3 +51,25 @@ describe("carte vivante", () => {
     expect(p.at(-1)!.etat).toBe("force");
   });
 });
+
+describe("lien carte ↔ plan", () => {
+  it("chaque risque de la carte a sa tâche dans le plan de consolidation", async () => {
+    const { modeleDepuisDiagnostic, idTacheAction } = await import("./modeles");
+    const c = construireCerveau(REPONSES_DEMO);
+    const ids = new Set(modeleDepuisDiagnostic(c.indice).taches.map((t) => t.id));
+    for (const n of c.neurones.filter((x) => x.etat === "risque")) expect(ids.has(idTacheAction(n.id))).toBe(true);
+  });
+
+  it("une action marquée faite fait passer le point au vert et monter l'Indice réel", async () => {
+    const { reponsesVivantes, nouvelEtat, changerAction } = await import("./projetStore");
+    const etat = { ...nouvelEtat("plan-consolidation", "2026-12-07"), reponsesInitiales: REPONSES_DEMO };
+    const avant = construireCerveau(reponsesVivantes(etat));
+    const apres = construireCerveau(reponsesVivantes(changerAction(etat, "r-mfa", { statut: "fait" })));
+    expect(avant.neurones.find((n) => n.id === "r-mfa")!.etat).toBe("risque");
+    expect(apres.neurones.find((n) => n.id === "r-mfa")!.etat).toBe("force");
+    expect(apres.indice.global).toBeGreaterThan(avant.indice.global);
+    // une action seulement lancée ne change pas encore l'Indice
+    const lancee = construireCerveau(reponsesVivantes(changerAction(etat, "r-mfa", { statut: "en_cours" })));
+    expect(lancee.indice.global).toBe(avant.indice.global);
+  });
+});

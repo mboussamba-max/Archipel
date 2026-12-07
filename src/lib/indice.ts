@@ -30,13 +30,16 @@ export interface Constat {
   texte: string;
 }
 
+/** Action issue du diagnostic, rattachée au point (question) qu'elle traite. */
+export type ActionDiagnostic = Action & { ile: Ile; questionId: string };
+
 export interface ResultatIndice {
   version: string;
   global: number;
   iles: Record<Ile, ScoreIle>;
   prioritaire: Ile;
   constats: Constat[];
-  actions: (Action & { ile: Ile })[];
+  actions: ActionDiagnostic[];
 }
 
 const ORDRE: Ile[] = ["boussole", "recif", "cartographe"];
@@ -50,7 +53,7 @@ export function niveau(score: number): "priorité" | "à consolider" | "stable" 
 
 export function calculerIndice(reponses: Reponses, questions: Question[] = QUESTIONS): ResultatIndice {
   const constats: Constat[] = [];
-  const actions = new Map<string, Action & { ile: Ile }>();
+  const actions = new Map<string, ActionDiagnostic>();
   const iles = {} as Record<Ile, ScoreIle>;
 
   for (const ile of ORDRE) {
@@ -69,7 +72,7 @@ export function calculerIndice(reponses: Reponses, questions: Question[] = QUEST
       if (option.action) {
         const existante = actions.get(option.action.titre);
         if (!existante || existante.gain < option.action.gain) {
-          actions.set(option.action.titre, { ...option.action, ile });
+          actions.set(option.action.titre, { ...option.action, ile, questionId: q.id });
         }
       }
     }

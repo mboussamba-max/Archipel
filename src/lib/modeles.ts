@@ -58,6 +58,10 @@ const ROLE_PHARE: Record<Phare, string> = {
  * les actions d'un même Phare s'enchaînent (gain le plus élevé d'abord),
  * les Phares avancent en parallèle, et une revue de l'Indice clôt le plan.
  */
+/** Identifiant de la tâche qui traite un point du diagnostic. */
+export const idTacheAction = (questionId: string) => `a-${questionId}`;
+export const questionDeTache = (tacheId: string) => (tacheId.startsWith("a-") ? tacheId.slice(2) : null);
+
 export function modeleDepuisDiagnostic(r: ResultatIndice): ModeleProjet {
   const taches: TacheModele[] = [
     { id: "p0", titre: "Lancer le plan et nommer les responsables", phase: "Lancement", poids: 1, role: "Chef de projet" },
@@ -68,8 +72,9 @@ export function modeleDepuisDiagnostic(r: ResultatIndice): ModeleProjet {
     let precedente = "p0";
     r.actions
       .filter((a) => a.phare === phare)
-      .forEach((a, i) => {
-        const id = `${phare}-${i + 1}`;
+      .forEach((a) => {
+        // l'identifiant relie la tâche au point de la carte qu'elle traite
+        const id = idTacheAction(a.questionId);
         taches.push({ id, titre: a.titre, phase: PHASE_PHARE[phare], poids: Math.max(1, Math.round(a.gain / 3)), apres: [precedente], role: ROLE_PHARE[phare] });
         precedente = id;
       });

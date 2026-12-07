@@ -17,6 +17,18 @@ import {
   type Neurone,
 } from "@/lib/cerveau";
 import type { Reponses } from "@/lib/indice";
+import { STATUTS, aujourdhui, dateCourte, enRetard, type Statut } from "@/lib/planification";
+import {
+  PLAN,
+  actionDuPoint,
+  changerAction,
+  ecouter,
+  enregistrerProjet,
+  lireProjet,
+  planDe,
+  reponsesVivantes,
+  type EtatProjet,
+} from "@/lib/projetStore";
 import { ILES, PHARES, type Ile } from "@/lib/referentiel";
 
 // ——— Couleurs : vert pour les forces, lumière chaude pour les risques ———
@@ -62,35 +74,53 @@ const courbe = (a: Pt, b: Pt, flexion = 0.18) => {
   return `M${a.x.toFixed(1)} ${a.y.toFixed(1)} Q${(mx + nx).toFixed(1)} ${(my + ny).toFixed(1)} ${b.x.toFixed(1)} ${b.y.toFixed(1)}`;
 };
 
-function lireDiagnostic(): Reponses {
-  try {
-    const v = localStorage.getItem("archipel.diagnostic");
-    return v ? (JSON.parse(v) as Reponses) : REPONSES_DEMO;
-  } catch {
-    return REPONSES_DEMO;
-  }
-}
-
 export function CarteVivante() {
-  const [reponses, setReponses] = useState<Reponses>(REPONSES_DEMO);
+  const [etat, setEtat] = useState<EtatProjet | null>(null);
+  const [jour, setJour] = useState("");
   const [simulees, setSimulees] = useState<Set<string>>(new Set());
   const [choix, setChoix] = useState<string | null>(null);
   const [filtre, setFiltre] = useState<"tout" | "force" | "risque">("tout");
   const [haut, setHaut] = useState(false);
   const [calme, setCalme] = useState(false);
   const [tic, setTic] = useState(0);
+  const [message, setMessage] = useState("");
   const boite = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    setReponses(lireDiagnostic());
+    const j = aujourdhui();
+    setJour(j);
+    setEtat(lireProjet(PLAN, j));
     setCalme(matchMedia("(prefers-reduced-motion: reduce)").matches);
-    const el = boite.current;
-    if (!el) return;
-    const ro = new ResizeObserver(() => setHaut(el.clientWidth < 640));
-    ro.observe(el);
+    const arret = ecouter(() => setEtat(lireProjet(PLAN, j)));
     const minuterie = setInterval(() => setTic((t) => t + 1), 3800);
-    return () => { ro.disconnect(); clearInterval(minuterie); };
+    const el = boite.current;
+    const ro = el ? new ResizeObserver(() => setHaut(el.clientWidth < 640)) : null;
+    if (el && ro) ro.observe(el);
+    return () => { arret(); clearInterval(minuterie); ro?.disconnect(); };
   }, []);
+
+  const reponses = useMemo<Reponses>(() => (etat ? reponsesVivantes(etat) : REPONSES_DEMO), [etat]);
+  const taches = useMemo(() => (etat ? planDe(etat).taches : []), [etat]);
+  const actionDe = (id: string) => (etat ? actionDuPoint(etat, taches, id) : null);
+  const enCours = new Set(taches.filter((t) => etat?.statuts[t.id] === "en_cours").map((t) => t.id.slice(2)));
+
+  /** Toute action prise sur la carte est enregistrée dans le plan et prévient les autres écrans. */
+  const agir = (questionId: string, p: { statut?: Statut; responsableId?: string }, texte?: string) => {
+    if (!etat) return;
+    const suivant = changerAction(etat, questionId, p);
+    setEtat(suivant);
+    enregistrerProjet(suivant);
+    if (texte) setMessage(texte);
+  };
+  const lancerSimulees = () => {
+    if (!etat) return;
+    let suivant = etat;
+    for (const id of simulees) if (actionDe(id)?.statut === "a_faire") suivant = changerAction(suivant, id, { statut: "en_cours" });
+    setEtat(suivant);
+    enregistrerProjet(suivant);
+    setMessage(`${simulees.size} action${simulees.size > 1 ? "s lancées" : " lancée"} : elles sont dans le plan, avec leurs responsables et échéances.`);
+    setSimulees(new Set());
+  };
 
   const reel = useMemo(() => construireCerveau(reponses), [reponses]);
   const projete = useMemo(() => construireCerveau(simuler(reponses, simulees)), [reponses, simulees]);
@@ -104,6 +134,12 @@ export function CarteVivante() {
   const delta = projete.indice.global - reel.indice.global;
   const compte = (e: Etat) => projete.neurones.filter((n) => n.etat === e).length;
   const visible = (n: Neurone) => filtre === "tout" || n.etat === filtre;
+
+  /** Sur téléphone, le panneau est sous la carte : on y descend pour agir tout de suite. */
+  const choisir = (id: string) => {
+    setChoix(id);
+    if (haut) requestAnimationFrame(() => document.getElementById("cv-panneau")?.scrollIntoView({ behavior: calme ? "auto" : "smooth", block: "start" }));
+  };
 
   const basculer = (id: string) =>
     setSimulees((s) => { const x = new Set(s); if (x.has(id)) x.delete(id); else x.add(id); return x; });
@@ -134,7 +170,9 @@ export function CarteVivante() {
         .halo-force { animation: respire 4.5s ease-in-out infinite; }
         .halo-risque { animation: alerte 1.6s ease-in-out infinite; }
         .halo-coeur { animation: coeur 2.4s ease-in-out infinite; }
-        @media (prefers-reduced-motion: reduce) { .halo { animation: none !important; } }
+        @keyframes tourne { to { transform: rotate(360deg) } }
+        .anneau { transform-box: fill-box; transform-origin: center; animation: tourne 6s linear infinite; }
+        @media (prefers-reduced-motion: reduce) { .halo, .anneau { animation: none !important; } }
       `}</style>
 
       {/* Barre de pilotage */}
@@ -213,9 +251,9 @@ export function CarteVivante() {
               const opacite = visible(n) ? 1 : 0.18;
               const dessous = haut ? true : p.y >= (d.lobes[n.ile].y - 10);
               return (
-                <g key={n.id} opacity={opacite} style={{ cursor: "pointer", transition: "opacity .3s" }} onClick={() => setChoix(n.id)}
-                  role="button" tabIndex={0} aria-label={`${n.libelle} : ${LIBELLE_ETAT[n.etat]}${n.score !== null ? `, ${n.score} sur 100` : ""}`}
-                  onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && (e.preventDefault(), setChoix(n.id))}>
+                <g key={n.id} opacity={opacite} style={{ cursor: "pointer", transition: "opacity .3s" }} onClick={() => choisir(n.id)}
+                  role="button" tabIndex={0} aria-label={`${n.libelle} : ${LIBELLE_ETAT[n.etat]}${n.score !== null ? `, ${n.score} sur 100` : ""}${enCours.has(n.id) ? ", action en cours" : ""}`}
+                  onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && (e.preventDefault(), choisir(n.id))}>
                   {(n.etat === "risque" || n.etat === "force") && (
                     <circle className={`halo ${n.etat === "risque" ? "halo-risque" : "halo-force"}`} cx={p.x} cy={p.y} r={n.etat === "risque" ? 22 : 18} fill={COULEUR[n.etat]} filter="url(#cv-flou)" />
                   )}
@@ -224,6 +262,7 @@ export function CarteVivante() {
                   {n.etat === "risque" && <text x={p.x} y={p.y + 5.5} textAnchor="middle" fontSize="16" fontWeight="800" fill="#0a1640">!</text>}
                   {n.etat === "vigilance" && <circle cx={p.x} cy={p.y} r={3.5} fill="#0a1640" />}
                   {simule && <circle cx={p.x} cy={p.y} r={22} fill="none" stroke="#3ddc97" strokeWidth="1.5" strokeDasharray="4 3" />}
+                  {enCours.has(n.id) && !simule && <circle className="anneau" cx={p.x} cy={p.y} r={23} fill="none" stroke="#f6f8fc" strokeWidth="2" strokeDasharray="10 6" />}
                   <text x={p.x} y={dessous ? p.y + 36 : p.y - 26} textAnchor="middle" fontSize={haut ? 14 : 13} fontWeight={actif ? 700 : 500} fill={actif ? "#f6f8fc" : "#c3d3ec"}>{n.libelle}</text>
                 </g>
               );
@@ -244,7 +283,7 @@ export function CarteVivante() {
         </div>
 
         {/* Panneau de pilotage */}
-        <aside className="flex flex-[1_1_300px] flex-col gap-4 border-t border-white/10 p-5 sm:p-7 lg:border-t-0 lg:border-l" aria-live="polite">
+        <aside id="cv-panneau" className="scroll-mt-4 flex flex-[1_1_300px] flex-col gap-4 border-t border-white/10 p-5 sm:p-7 lg:border-t-0 lg:border-l" aria-live="polite">
           <div className="rounded-2xl bg-white/5 p-4">
             <p className="text-xs font-bold tracking-wide text-ciel uppercase">Simulation</p>
             {simulees.size === 0 ? (
@@ -257,7 +296,9 @@ export function CarteVivante() {
                 </p>
                 <p className="text-sm text-clair-doux">{simulees.size} action{simulees.size > 1 ? "s" : ""} simulée{simulees.size > 1 ? "s" : ""}</p>
                 <div className="mt-3 flex flex-wrap gap-2">
-                  <a href="/projet?modele=plan-consolidation" className="inline-flex min-h-11 items-center rounded-lg bg-[#3ddc97] px-4 text-sm font-bold text-abysse">Passer en projet</a>
+                  <button type="button" onClick={lancerSimulees} className="min-h-11 rounded-lg bg-[#3ddc97] px-4 text-sm font-bold text-abysse">
+                    Lancer {simulees.size > 1 ? `ces ${simulees.size} actions` : "cette action"}
+                  </button>
                   <button type="button" onClick={() => setSimulees(new Set())} className="min-h-11 rounded-lg px-3 text-sm font-semibold text-clair-doux underline">Réinitialiser</button>
                 </div>
               </>
@@ -273,34 +314,92 @@ export function CarteVivante() {
                 {LIBELLE_ETAT[selReel.etat]}{selReel.score !== null ? ` · ${selReel.score}/100` : ""}
                 {simulees.has(sel.id) && <span className="text-[#3ddc97]">→ point fort (simulé)</span>}
               </p>
-              <p className="text-sm text-clair-doux">{selReel.constat ?? (selReel.etat === "force" ? "Ce point est solide : Archipel le surveille pour qu'il le reste." : "Ce point mérite d'être consolidé.")}</p>
-              {selReel.action && (
-                <div className="rounded-2xl border border-white/15 p-4">
-                  <p className="text-xs text-clair-doux">Action recommandée · Phare {PHARES[selReel.action.phare]}</p>
-                  <p className="font-semibold">{selReel.action.titre}</p>
-                  <p className="mt-1 text-sm text-[#3ddc97]">+{gainPotentiel(reponses, sel.id)} points d&apos;Indice si traité</p>
-                  <button type="button" onClick={() => basculer(sel.id)} aria-pressed={simulees.has(sel.id)}
-                    className={`mt-3 min-h-11 w-full rounded-lg text-sm font-bold ${simulees.has(sel.id) ? "border border-white/30 text-papier" : "bg-papier text-marine"}`}>
-                    {simulees.has(sel.id) ? "Retirer de la simulation" : "Simuler l'action"}
-                  </button>
-                </div>
-              )}
+              <p className="text-sm text-clair-doux">{selReel.constat ?? (actionDe(sel.id)?.statut === "fait" ? "Consolidé grâce à l'action menée : Archipel le surveille pour qu'il le reste." : selReel.etat === "force" ? "Ce point est solide : Archipel le surveille pour qu'il le reste." : "Ce point mérite d'être consolidé.")}</p>
+              {(selReel.action || actionDe(sel.id)) && (() => {
+                const a = actionDe(sel.id);
+                const titre = selReel.action?.titre ?? a!.tache.titre;
+                const phase = selReel.action ? `Phare ${PHARES[selReel.action.phare]}` : a!.tache.phase;
+                const st = a?.statut ?? "a_faire";
+                const retard = a ? enRetard(a.tache, st, jour) : false;
+                return (
+                  <div className={`rounded-2xl border p-4 ${retard ? "border-[#ff7a59]" : st === "en_cours" ? "border-papier/60" : "border-white/15"}`}>
+                    <p className="text-xs text-clair-doux">Action · {phase}</p>
+                    <p className="font-semibold">{titre}</p>
+
+                    {st === "fait" ? (
+                      <p className="mt-2 text-sm font-semibold text-[#3ddc97]">Action réalisée{a?.responsable ? ` par ${a.responsable.nom}` : ""} : le point est passé au vert.</p>
+                    ) : st === "en_cours" && a ? (
+                      <>
+                        <p className="mt-2 text-sm">
+                          <span className="font-bold">{STATUTS.en_cours}</span> · {a.responsable?.nom ?? "responsable à nommer"}
+                        </p>
+                        <p className={`text-sm ${retard ? "font-bold text-[#ff9a80]" : "text-clair-doux"}`}>
+                          {retard ? `En retard : échéance dépassée le ${dateCourte(a.tache.echeance)}` : `Échéance : ${dateCourte(a.tache.echeance, true)}`}
+                        </p>
+                        <button type="button" onClick={() => agir(sel.id, { statut: "fait" }, `« ${titre} » est faite : +${gainPotentiel(reponses, sel.id)} points d'Indice.`)}
+                          className="mt-3 min-h-11 w-full rounded-lg bg-[#3ddc97] text-sm font-bold text-abysse">
+                          Marquer comme faite · +{gainPotentiel(reponses, sel.id)} points
+                        </button>
+                        <button type="button" onClick={() => agir(sel.id, { statut: "a_faire" }, "Action remise à faire.")} className="mt-2 min-h-11 w-full rounded-lg text-sm font-semibold text-clair-doux underline">
+                          Remettre à faire
+                        </button>
+                      </>
+                    ) : a && etat ? (
+                      <>
+                        <p className="mt-1 text-sm text-[#3ddc97]">+{gainPotentiel(reponses, sel.id)} points d&apos;Indice si traité</p>
+                        <div className="mt-3 grid gap-2 sm:grid-cols-2">
+                          <label className="flex flex-col gap-1 text-xs text-clair-doux">
+                            Responsable
+                            <select value={etat.responsables[a.tache.id] ?? ""} onChange={(e) => agir(sel.id, { responsableId: e.target.value })}
+                              className="min-h-11 rounded-lg border border-white/20 bg-abysse px-2 text-base text-papier sm:text-sm">
+                              <option value="">À nommer</option>
+                              {etat.equipe.map((m) => <option key={m.id} value={m.id}>{m.nom}</option>)}
+                            </select>
+                          </label>
+                          <div className="flex flex-col gap-1 text-xs text-clair-doux">
+                            Échéance prévue
+                            <span className="flex min-h-11 items-center text-sm font-semibold text-papier">{dateCourte(a.tache.echeance, true)}</span>
+                          </div>
+                        </div>
+                        <button type="button" onClick={() => agir(sel.id, { statut: "en_cours" }, `Action lancée : ${a.responsable?.nom ?? "responsable à nommer"}, échéance le ${dateCourte(a.tache.echeance)}`)}
+                          className="mt-3 min-h-11 w-full rounded-lg bg-papier text-sm font-bold text-marine">
+                          Lancer l&apos;action maintenant
+                        </button>
+                        <button type="button" onClick={() => basculer(sel.id)} aria-pressed={simulees.has(sel.id)}
+                          className="mt-2 min-h-11 w-full rounded-lg border border-white/25 text-sm font-semibold text-papier">
+                          {simulees.has(sel.id) ? "Retirer de la simulation" : "Simuler d'abord"}
+                        </button>
+                      </>
+                    ) : null}
+                    <a href="/projet?modele=plan-consolidation" className="mt-3 inline-block text-sm font-semibold text-ciel underline">Voir dans le Gantt</a>
+                  </div>
+                );
+              })()}
             </div>
           ) : (
             <div className="flex flex-col gap-2 text-sm text-clair-doux">
               <p className="text-base font-semibold text-papier">Touchez un point lumineux.</p>
               <p><span className="font-bold text-[#3ddc97]">Vert</span> : un point fort. <span className="font-bold text-[#ff7a59]">Lumière qui pulse</span> : un risque. <span className="font-bold text-ciel">Bleu</span> : à surveiller.</p>
               <p>Les signaux qui circulent montrent les liens entre vos activités : un risque se propage, une force soutient le reste.</p>
+              <p>Depuis chaque point, lancez l&apos;action avec un responsable : elle part dans le plan et son anneau tourne tant qu&apos;elle est en cours.</p>
             </div>
           )}
 
-          <ul className="mt-auto grid grid-cols-3 gap-2 text-center text-xs text-clair-doux">
+          {message && (
+            <p role="status" className="rounded-xl bg-[#3ddc97]/15 px-4 py-3 text-sm font-semibold text-[#9af0c8]">{message}</p>
+          )}
+
+          <ul className="mt-auto grid grid-cols-4 gap-2 text-center text-xs text-clair-doux">
             {(["force", "vigilance", "risque"] as const).map((e) => (
               <li key={e} className="rounded-xl bg-white/5 p-2">
                 <span className="block text-xl font-extrabold" style={{ color: COULEUR[e] }}>{compte(e)}</span>
                 {LIBELLE_ETAT[e]}
               </li>
             ))}
+            <li className="rounded-xl bg-white/5 p-2">
+              <span className="block text-xl font-extrabold text-papier">{enCours.size}</span>
+              En cours
+            </li>
           </ul>
         </aside>
       </div>

@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import type { Reponses, ResultatIndice } from "@/lib/indice";
 import { niveau, troisPriorites } from "@/lib/indice";
 import { ILES, QUESTIONS, type Ile } from "@/lib/referentiel";
+import { enregistrerDiagnostic } from "@/lib/projetStore";
 import { Barre } from "./Entete";
 
 const ETAPES: Ile[] = ["boussole", "recif", "cartographe"];
@@ -57,7 +58,7 @@ export function DiagnosticExpress() {
       });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       setResultat(await res.json());
-      try { localStorage.setItem("archipel.diagnostic", JSON.stringify(nouvelles)); } catch { /* stockage indisponible */ }
+      enregistrerDiagnostic(nouvelles);
     } catch {
       setErreur("Le calcul n'a pas abouti. Vérifiez votre connexion et réessayez.");
     }
