@@ -77,12 +77,12 @@ export default function PageHorizon() {
         </section>
 
         <div className="flex flex-wrap gap-3">
-          <a href="tel:+24174664565" className="rounded-lg bg-marque px-6 py-3.5 font-semibold text-papier hover:bg-marine">
-            Lancer ce projet avec IDEAL Consulting
+          <a href="/projet?modele=horizon-suivi-livraison" className="rounded-lg bg-marque px-6 py-3.5 font-semibold text-papier hover:bg-marine">
+            Mettre en œuvre ce projet
           </a>
-          <button type="button" className="rounded-lg border-[1.5px] border-marque bg-white px-6 py-3.5 font-semibold text-marine">
-            Mettre de côté
-          </button>
+          <a href="tel:+24174664565" className="rounded-lg border-[1.5px] border-marque bg-white px-6 py-3.5 font-semibold text-marine">
+            Être accompagné par IDEAL Consulting · +241 74 66 45 65
+          </a>
         </div>
 
         <div className="flex flex-wrap items-center justify-between gap-4">

@@ -57,6 +57,7 @@ export function DiagnosticExpress() {
       });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       setResultat(await res.json());
+      try { localStorage.setItem("archipel.diagnostic", JSON.stringify(nouvelles)); } catch { /* stockage indisponible */ }
     } catch {
       setErreur("Le calcul n'a pas abouti. Vérifiez votre connexion et réessayez.");
     }
@@ -144,6 +145,9 @@ export function DiagnosticExpress() {
               <li key={a.titre}>{a.titre}</li>
             ))}
           </ol>
+          <a href="/projet?modele=plan-consolidation" className="self-start rounded-lg bg-marque px-5 py-3 text-sm font-semibold text-papier hover:bg-marine">
+            Mettre en œuvre ce plan
+          </a>
         </section>
       )}
     </div>

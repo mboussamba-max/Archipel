@@ -54,7 +54,12 @@ export default function Cockpit() {
 
         <section className="flex flex-wrap gap-4">
           <div className="min-w-0 flex-[999_1_560px] rounded-2xl border border-trait bg-white p-6">
-            <h2 className="mb-4 text-xl font-bold">Vos 3 priorités de la semaine</h2>
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+              <h2 className="text-xl font-bold">Vos 3 priorités de la semaine</h2>
+              <Link href="/projet?modele=plan-consolidation" className="rounded-lg bg-marque px-4 py-2.5 text-sm font-semibold text-papier hover:bg-marine">
+                Mettre en œuvre le plan
+              </Link>
+            </div>
             <Priorites items={priorites} />
           </div>
           <div className="flex flex-[1_1_320px] flex-col gap-4">

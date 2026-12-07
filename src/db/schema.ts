@@ -5,7 +5,7 @@
  * La carte en graphe (personnes, outils, données, processus) vit dans Neo4j ;
  * PostgreSQL garde les données métier, les diagnostics et l'historique de l'Indice.
  */
-import { integer, jsonb, pgEnum, pgTable, text, timestamp, uuid, varchar } from "drizzle-orm/pg-core";
+import { date, integer, jsonb, pgEnum, pgTable, text, timestamp, uuid, varchar } from "drizzle-orm/pg-core";
 
 export const ileEnum = pgEnum("ile", ["boussole", "recif", "cartographe"]);
 export const phareEnum = pgEnum("phare", ["cartographie", "securise", "optimise", "pilote"]);
@@ -71,4 +71,45 @@ export const journalAudit = pgTable("journal_audit", {
   evenement: varchar("evenement", { length: 100 }).notNull(),
   details: jsonb("details"),
   horodatage: timestamp("horodatage", { withTimezone: true }).defaultNow().notNull(),
+});
+
+// ——— Gestion de projet : du plan à l'action ———
+
+export const statutTacheEnum = pgEnum("statut_tache", ["a_faire", "en_cours", "fait"]);
+
+export const projets = pgTable("projets", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  entrepriseId: uuid("entreprise_id").notNull().references(() => entreprises.id, { onDelete: "cascade" }),
+  /** Modèle d'origine : plan de consolidation (diagnostic) ou opportunité Horizon. */
+  modele: varchar("modele", { length: 60 }).notNull(),
+  opportuniteId: uuid("opportunite_id").references(() => opportunites.id),
+  nom: varchar("nom", { length: 200 }).notNull(),
+  chefDeProjetId: uuid("chef_de_projet_id").references(() => membresProjet.id),
+  debut: date("debut").notNull(),
+  fin: date("fin").notNull(),
+  creeLe: timestamp("cree_le", { withTimezone: true }).defaultNow().notNull(),
+});
+
+/** Membres de l'équipe projet : pas forcément des utilisateurs d'Archipel. */
+export const membresProjet = pgTable("membres_projet", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  entrepriseId: uuid("entreprise_id").notNull().references(() => entreprises.id, { onDelete: "cascade" }),
+  nom: varchar("nom", { length: 200 }).notNull(),
+  role: varchar("role", { length: 60 }).notNull(),
+  utilisateurId: uuid("utilisateur_id").references(() => utilisateurs.id),
+});
+
+export const tachesProjet = pgTable("taches_projet", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  projetId: uuid("projet_id").notNull().references(() => projets.id, { onDelete: "cascade" }),
+  cle: varchar("cle", { length: 40 }).notNull(),
+  titre: text("titre").notNull(),
+  phase: varchar("phase", { length: 60 }).notNull(),
+  poids: integer("poids").notNull(),
+  /** Clés des tâches prérequises. */
+  apres: jsonb("apres").$type<string[]>().notNull().default([]),
+  debut: date("debut").notNull(),
+  echeance: date("echeance").notNull(),
+  responsableId: uuid("responsable_id").references(() => membresProjet.id),
+  statut: statutTacheEnum("statut").notNull().default("a_faire"),
 });
