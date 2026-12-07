@@ -27,7 +27,7 @@ Archipel pose un diagnostic triple : **Boussole** (business), **Récif** (sécur
 
 ```bash
 npm install
-npm run dev        # http://localhost:3000
+npm run dev        # http://localhost:5001
 ```
 
 Au premier lancement, Archipel demande l'entreprise et l'équipe, puis le diagnostic allume la carte vivante.
