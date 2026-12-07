@@ -3,7 +3,7 @@ import { SymboleArchipel } from "./Logo";
 
 const LIENS = [
   { href: "/", label: "Cockpit" },
-  { href: "/carte", label: "Carte" },
+  { href: "/carte", label: "Carte vivante" },
   { href: "/diagnostic", label: "Diagnostic" },
   { href: "/horizon", label: "Horizon" },
   { href: "/projet", label: "Projet" },

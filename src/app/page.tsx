@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Barre, Entete, PiedDePage } from "@/components/Entete";
+import { CarteVivante } from "@/components/CarteVivante";
 import { Priorites } from "@/components/Priorites";
 import { ENTREPRISE_DEMO, OPPORTUNITE_DEMO, REPONSES_DEMO } from "@/data/demo";
 import { calculerIndice, niveau, troisPriorites } from "@/lib/indice";
@@ -23,6 +24,8 @@ export default function Cockpit() {
           </div>
           <p className="text-sm text-encre-douce">Données de démonstration · grille {r.version}</p>
         </div>
+
+        <CarteVivante />
 
         <section aria-label="Indice Archipel" className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <div className="flex flex-col gap-2 rounded-2xl bg-marine p-7 text-papier">
